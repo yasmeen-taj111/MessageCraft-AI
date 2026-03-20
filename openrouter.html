@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>OpenRouter API Test</title>
+  <style>
+    body {
+      font-family: monospace;
+      padding: 20px;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+
+    input,
+    select {
+      width: 100%;
+      padding: 8px;
+      margin: 6px 0 12px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      border-radius: 6px;
+      font-family: monospace;
+    }
+
+    button {
+      padding: 10px 20px;
+      background: #3b5bdb;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    pre {
+      background: #1e293b;
+      padding: 12px;
+      border-radius: 6px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 400px;
+      overflow: auto;
+      margin-top: 12px;
+    }
+
+    .ok {
+      color: #10b981;
+    }
+
+    .err {
+      color: #ef4444;
+    }
+
+    .warn {
+      color: #f59e0b;
+    }
+  </style>
+</head>
+
+<body>
+  <h2>🔑 OpenRouter API Debugger</h2>
+  <label>API Key (paste your sk-or-v1-... key):</label>
+  <input type="text" id="key" placeholder="sk-or-v1-..." />
+  <button onclick="runTest()">▶ Run Full Test</button>
+  <pre id="out">Paste your API key above and click Run Full Test...</pre>
+
+  <script>
+    const MODELS = [
+      "mistralai/mistral-small-3.1-24b-instruct:free",
+      "meta-llama/llama-3.3-70b-instruct:free",
+      "google/gemma-3-27b-it:free",
+      "deepseek/deepseek-r1:free",
+    ];
+
+    function log(msg, cls) {
+      const out = document.getElementById('out');
+      const span = document.createElement('span');
+      span.className = cls || '';
+      span.textContent = msg + '\n';
+      out.appendChild(span);
+      out.scrollTop = out.scrollHeight;
+    }
+
+    async function runTest() {
+      const key = document.getElementById('key').value.trim();
+      document.getElementById('out').textContent = '';
+
+      if (!key) { log('❌ No key entered!', 'err'); return; }
+      if (!key.startsWith('sk-or-')) { log('⚠️  Key should start with sk-or-v1-  Got: ' + key.slice(0, 20), 'warn'); }
+
+      log('Key: ' + key.slice(0, 12) + '...' + key.slice(-4));
+      log('Testing ' + MODELS.length + ' models...\n');
+
+      for (const model of MODELS) {
+        const short = model.split('/').pop().replace(/:free$/, '');
+        log('→ Testing ' + short + '...');
+        try {
+          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + key,
+              'HTTP-Referer': 'https://messagecraft-ai.app',
+              'X-Title': 'MessageCraft AI',
+            },
+            body: JSON.stringify({
+              model: model,
+              messages: [{ role: 'user', content: 'Say OK' }],
+              max_tokens: 5,
+            }),
+          });
+          const data = await res.json();
+          log('  HTTP: ' + res.status);
+          log('  RAW: ' + JSON.stringify(data).slice(0, 300));
+
+          if (res.ok && data?.choices?.[0]?.message?.content) {
+            log('  ✅ WORKS: ' + data.choices[0].message.content, 'ok');
+          } else {
+            log('  ❌ FAILED: ' + (data?.error?.message || data?.error?.code || 'no error field'), 'err');
+          }
+        } catch (e) {
+          log('  ❌ FETCH ERROR: ' + e.message, 'err');
+        }
+        log('');
+      }
+      log('\n── Copy the output above and share it for diagnosis ──', 'warn');
+    }
+  </script>
+</body>
+
+</html>
